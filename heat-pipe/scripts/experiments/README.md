@@ -25,3 +25,13 @@
 공용 함수(`imwrite_unicode`, `colorize`)는 `../../utils/thermal_viz.py`에 있음 — Windows 한글 경로 `cv2.imwrite` 버그 우회 + JET 컬러맵 변환.
 
 현재 결론: 위 파이프라인으로 찾은 후보는 전부 차량 등 도로 위 다른 물체로 확인됨 — 배관 매설 경로 좌표 없이는 신뢰성 있는 검증이 어려움. 자세한 내용은 `EXPERIMENT_SUMMARY.md` 참고.
+
+## 온도 이상탐지 PoC (2026-12-22~, 연구 실험 — 제품 코드 아님)
+
+`poc_temperature/` — 설계 `docs/POC_DESIGN_TEMPERATURE_ANOMALY_20261222.md`, 결과 `docs/POC_EXPERIMENT_A_RESULTS_20261222.md`
+
+| 스크립트 | 목적 | 출력 |
+|----------|------|------|
+| `make_session_split.py` | 평가/학습 세션 분할 (GPS 50 m 근접 세션은 학습 제외) | `results/poc_A_synthetic_<날짜>/session_split.json` |
+| `poc_a_synthetic.py` | 실험 A: 노면 ROI 가우시안 발열 주입 + re_testbed 점수 4종 지표 (`--summary-only`로 요약만 재생성) | 주입 프레임 `.npy`, `summary_by_condition.csv` 등 |
+| `poc_a_plots.py` | 민감도 곡선·대표 패널 | `sensitivity_curves.png`, `panel_w1m_d*.png` |
