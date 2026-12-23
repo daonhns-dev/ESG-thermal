@@ -59,9 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.method == "optimized_vehicle":
         if args.vehicle_features is None or args.vehicle_labels is None:
             parser.error("optimized_vehicle requires --vehicle-features and --vehicle-labels")

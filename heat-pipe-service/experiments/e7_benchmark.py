@@ -18,6 +18,7 @@ import psutil
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from heatpipe_service.analysis import algorithms, candidates
+from heatpipe_service.analysis.io import TEMP_SCALE, read_att_frame_raw
 from heatpipe_service.jobs import batch
 from exact_percentile import local_percentile
 from optimized_vehicle import FrameGradient, SharedFrameAccess
@@ -42,7 +43,7 @@ def verify_equivalence(baseline, output, metrics, result):
     return same
 
 
-def benchmark(att, output, variant, start, end, against=None):
+def benchmark(att, output, variant, start, end, against=None, signed=False):
     wall_start = perf_counter()
     att = att.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -72,8 +73,13 @@ def benchmark(att, output, variant, start, end, against=None):
         captured["selected"] = [row["summary"]["track_id"] for row in selected]
         return selected
 
-    access = SharedFrameAccess(att) if variant in {"read", "both", "all"} else None
+    def read_signed(path, index, header=None):
+        return read_att_frame_raw(path, index, header).view("<i2").astype("float32") / TEMP_SCALE
+
+    access = SharedFrameAccess(att, signed=signed) if variant in {"read", "both", "all"} else None
     reader = access.read_temperature if access else batch.read_att_frame_celsius
+    if signed and access is None:
+        reader = read_signed
     with ExitStack() as stack:
         if variant in {"gradient", "both", "all"}:
             stack.enter_context(patch.object(candidates, "edge_sharpness", FrameGradient().edge_sharpness))
@@ -108,6 +114,7 @@ def benchmark(att, output, variant, start, end, against=None):
     result = json.loads(artifacts.result_json.read_text(encoding="utf-8"))
     metrics = {
         "variant": variant, "device": "cpu", "platform": platform.platform(),
+        "temperature_decode": "signed_int16" if signed else "unsigned_int16",
         "frames": result["processing"]["frame_range"], "wall_seconds": wall_seconds,
         "peak_rss_mib": peak_bytes / 2**20 if peak_bytes is not None else None,
         "phase_seconds": dict(seconds), "phase_calls": dict(calls),
@@ -130,8 +137,9 @@ def main():
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--end", type=int)
     parser.add_argument("--against", type=Path, help="Check against an existing E0 benchmark directory")
+    parser.add_argument("--decode-signed", action="store_true")
     args = parser.parse_args()
-    benchmark(args.att, args.output, args.variant, args.start, args.end, args.against)
+    benchmark(args.att, args.output, args.variant, args.start, args.end, args.against, args.decode_signed)
 
 
 if __name__ == "__main__":

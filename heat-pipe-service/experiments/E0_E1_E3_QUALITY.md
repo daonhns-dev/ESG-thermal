@@ -4,6 +4,8 @@
 
 ## 기존 사람 판독으로 확인한 범위
 
+아래 E0 7쌍 등 기존 수치는 **정확 일치 기준 하한**이다. E0와 E1의 후보 대응에 대표 프레임 ±2와 IoU 0.3을 동일하게 적용한 최신 집계는 [11월 25일 겹침 재집계](E0_E1_E3_OVERLAP_2026-11-25.md)에 있다. 쌍 동시 표시는 E0 9, E0+대표 ±6 3, E1 10, E1+대표 ±6 4쌍이며 중복 표시는 11·5·11·5건이다. 같은 열원 판독 14쌍은 6개 열원 묶음이다. 대표 ±6은 이 자료를 보고 정했으므로 중복 감소는 **조정 자료 기준**이다.
+
 | 방식 | 상위 후보 | 사람 판독 유형을 연결한 건수 | 동일 열원 판독 쌍 중 두 후보가 모두 남은 수 |
 |---|---:|---:|---:|
 | E0 | 650 | 0 | 7 |
@@ -15,6 +17,8 @@
 표의 중복 건수는 기존에 같은 열원으로 판독된 **14쌍**에 한정된다. E0에서 두 후보가 모두 남은 7쌍 중 3쌍이 E1+대표 ±6에서도 두 후보 모두 남았다. 일부 쌍은 한 후보를 공유하므로 이 값은 쌍의 건수다. 전체 중복률, 노면 열원 보존율, 관로 이상 재현율은 별도 평가가 필요하다.
 
 ## E1과 E3의 효과를 따로 확인
+
+이 절의 7→3쌍은 정확 일치 기준 하한이다. 후보 교체 수는 정확한 대표 프레임·사각형 변화량으로 유지하며, 다음 판독의 차이 후보 선정에는 겹침 대응을 사용한다.
 
 13개 파일의 저장된 적격 트랙에서 **E0 / E0+대표 ±6 / E1 / E1+대표 ±6** 네 조합을 대조했다. E0의 기존 10구간 선정을 재실행해 저장된 650건의 후보와 순서가 일치한 것을 확인했다.
 
@@ -33,14 +37,86 @@
 
 12건의 네 조합 소속을 내부 자료 `quality-pilot/factorial-membership.json`에 연결했다. 같은 판독 답변을 기존 두 조합 비교와 네 조합 비교에 함께 사용한다. 판독자는 기존 양식에 한 번만 입력한다.
 
+## 11월 27일 사람 판독 결과
+
+185건을 사람이 판독했다. 차이 108건과 공통 52건을 상위 50건 추정에 사용했다. 조합 주 판정은 차이 후보가 있는 12파일을 사용했다. 물체 묶음은 모두 빈칸으로 기록돼 road 후보마다 별도 물체로 계산했다. 실제로 같은 열점인 후보가 있다면 물체 수에 중복이 남을 수 있다.
+
+| 지표 | 결과 |
+|---|---:|
+| 가중 road 차이(E1+E3 − E0+E3) | +0.67건 (파일 부트스트랩 90% 구간 −12.60~+13.67) |
+| 가중 vehicle+uncertain 차이(E1+E3 − E0+E3) | −9.47건 (90% 구간 −21.20~+2.60) |
+| 상위 50건 road 추정, E0+E3 | 15.3% |
+| 상위 50건 road 추정, E1+E3 | 15.5% |
+| E1 51~300위 road 판독 | 13.1% (51/390) |
+
+vehicle+uncertain 차이의 90% 구간 상한이 0보다 높아, 사전 기준에 따라 **E0+E3를 조정 자료의 채택 후보로 선정**했다. 상위 50건 비율은 파일당 공통 표본 4건 등을 사용한 추정치다. 51~300위와의 비교는 기술 통계로 기록한다. 최종 운영 판단은 새 촬영 회차 평가 후에 한다. [전체 집계](../output/experiments/selection-decision-20261125/internal/scored.json)
+
+## 11월 30일 신규 회차 입력 점검과 초기 부호 없는 비교
+
+11/19의 부호 없는 결과는 **품질 검증에 무효**로 처리한다. 아래 초기 수치는 처리 경로를 추적할 수 있게 남긴다. 두 회차의 품질 검토에는 부호 있는 재실행 자료를 사용한다.
+
+조정에 쓰지 않은 NAS 입력 두 쌍에서 E0와 E0+E3를 비교했다. NAS 원본과 복사본 ATT의 바이트 크기가 같다고 사용자가 확인했다. 두 ATT의 헤더는 384×288이며, 마지막 완전한 프레임 뒤에 프레임 크기보다 작은 데이터가 남아 있다. 원본은 보존하고 기존 배치에서 완전한 프레임까지만 읽도록 실험 코드에서 범위를 지정했다. 정렬 확인 전까지 ATG 시각과 GPS는 이 비교의 근거로 사용하지 않는다.
+
+| 촬영 파일 | 분석 프레임 | 분석에서 제외한 끝부분 | ATG 레코드 | E0 적격 트랙 | E0 / E0+E3 반환 | 교체 |
+|---|---:|---:|---:|---:|---:|---:|
+| 20261119_001259 | 8,593 | 172,024바이트 | 18,326 | 3,813 | 50 / 50 | 12건 |
+| 20261122_031052 | 5,225 | 106,488바이트 | 17,864 | 1,047 | 50 / 50 | 6건 |
+
+두 방식은 동일한 E0 적격 트랙을 사용했다. 기존 부호 없는 ATT 해석을 적용했고, E3 대표 ±6만 바꿨다. 빠진 E0 후보 18건 모두 E3가 겹침을 판단한 상대 트랙을 기록했다. 교체 건수는 사람이 확인한 중복 수와 별개다. 빠진 후보·추가 후보·억제 상대의 앞뒤 화면을 합쳐 11/19 35장, 11/22 18장을 저장했다.
+
+11/19에서는 분석 ROI 8,106/8,593프레임과 두 방식의 후보 사각형 각각 50/50건에 상위 비트가 켜진 코드가 있었다. 같은 256프레임(4168~4423)을 부호 있는 방식으로 다시 읽었을 때, 부호 없는 결과와 대표 프레임·사각형이 일치한 후보는 E0 7건, E0+E3 12건이었다. E0+E3 반환 수는 부호 없는 방식 48건, 부호 있는 방식 50건이다. 온도 코드의 부호 해석은 장비 사양 확인이 필요하다. 11/22에서는 분석 ROI 42/5,225프레임에 상위 비트가 켜진 코드가 있었고, 반환 후보 사각형에는 E0 4건, E0+E3 3건에 해당 코드가 있었다.
+
+[초기 입력 점검](../output/experiments/e0-e3-validation-20261130/input_audit.json) · [초기 후보 비교](../output/experiments/e0-e3-validation-20261130/comparison.json) · [부호 해석 시험](../output/experiments/e0-e3-validation-20261130/decode-probe/signed_probe.json)
+
+## 부호 있는 재평가의 입력 처리와 운영 판단 기준
+
+Claude가 11/19 원본 프레임 2148·4296·6444를 점검했다. 상위 비트가 있는 픽셀을 부호 있는 int16으로 해석하면 약 −0.03~−17.8℃이며, 경계의 인접 일반 픽셀은 +1~+2℃였다. 영하 픽셀은 세 프레임의 약 15~37%였다. 부호 없는 해석에서 경계에 약 650℃ 차이가 생겼다. 10/29의 654℃ 기록도 같은 현상으로 판단한다.
+
+부호 있는 코드로 세 프레임의 모든 픽셀을 다시 확인했을 때 영하 픽셀 비율은 각각 15.25%, 16.45%, 37.13%였고 최저값은 각각 −15.73℃, −18.05℃, −18.17℃였다. 8월 13일 대표 파일에는 3,959프레임 어디에도 상위 비트가 켜진 픽셀이 없었다. 동일 CPU 설정으로 부호 있게 다시 분석한 결과, 기존 부호 없는 기준의 적격 트랙 전체 내용·순서, E0 상위 50건, CSV와 PNG 해시가 모두 일치했다. E3는 이 동일한 트랙과 순서를 입력으로 사용한다. [8월 동일성 결과](../output/experiments/e0-e3-validation-signed-20261130/august-equivalence/benchmark.json)
+
+ATG 레코드/완전한 ATT 프레임 비율은 11/19 약 2.13, 11/22 약 3.42다. 기존 8월 비교 11개 파일의 실제 기록은 10개가 1.00이며 8월 13일 한 개가 3,885/3,959(약 0.981)다. 11/19 파일명 시각 00:12:59와 ATG 시작 22:45:03(전날)은 1시간 27분 56초 차이다. ATT가 촬영의 일부만 담고 있을 가능성이 있으며 두 파일 모두 끝에 프레임 일부가 남아 있다. 운영 `att_frame_count`는 이 나머지 바이트 때문에 오류를 낸다. 실험은 완전한 프레임을 사용하고 **두 회차의 ATG·GPS 연결을 비활성화**한다.
+
+11/22부터 시작해 11/19로 이어간다. 빠진 후보와 들어온 후보를 모두 유형 판독한다. 직접 억제마다 `same_source`와 `removed_visible_in_kept`를 각각 기록한다. 공통 후보는 유형 판독 대상에서 제외하고, 억제 상대일 때 쌍 비교에만 사용한다. 운영 판단 기준은 회차별 직접 억제 쌍을 같은 방식으로 약 30쌍 누적했을 때, **빠진 노면 열점이 남은 후보의 대표 이미지에 보이지 않는 사례가 0~1건**인 것이다. 판단 불가는 별도로 기록한다.
+
+발주처·장비 업체에는 온도 코드가 부호 있는 int16과 0.01℃ 단위인지, 두 ATT가 ATG보다 짧은 이유와 마지막 프레임이 잘린 이유를 확인 요청한다.
+
+추가 촬영 회차는 `data/experiments/validation-input/additional`에 회차별 ATT·ATG를 함께 복사한다. `--audit-only`로 프레임 뒤 나머지 바이트, ATT/ATG 수량과 시작 시각을 확인한다. NAS 원본과 복사본 크기가 같아도 ATT 프레임 경계가 맞는지는 별도로 판단한다.
+
+### 11월 22일 사람 판독 결과
+
+직접 억제 5쌍 모두 같은 열원으로 판독됐고, 남은 후보의 대표 이미지에서 빠진 열점이 모두 보였다. 빠진 후보는 road 2건과 uncertain 3건이었고, 새로 들어온 후보는 road 1건, cover 1건, uncertain 3건이었다. 빠진 road 2건의 열점은 모두 계속 표시됐다. 합의한 기준의 노면 열점 미표시는 현재까지 직접 억제 5쌍 중 0건이다. 교체 후보만 유형 판독했으므로 상위 50건 전체의 열원별 비율은 이 자료로 계산하지 않는다. [사람 판독 집계](../output/experiments/e0-e3-validation-signed-20261130/20261122_031052/review_scored.json)
+
+부호 있는 재실행은 두 회차 모두 각 방식에서 50건을 반환했다.
+
+| 우선순위 | 파일 | 분석 프레임 | E0 적격 트랙 | E0+E3 교체 수 | 유형 판독 | 직접 억제 쌍 |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | 20261122_031052 | 5,225 | 1,046 | 5건 | 10건 | 5쌍 |
+| 2 | 20261119_001259 | 8,593 | 4,073 | 12건 | 24건 | 12쌍 |
+
+11/22의 기존 부호 없는 6쌍을 새 5쌍으로 대체한다. 11/19 부호 없는 결과는 무효이며 새 12쌍으로 평가한다. 두 회차의 17쌍을 사람 판독 대상으로 준비했다. [입력 점검](../output/experiments/e0-e3-validation-signed-20261130/input_audit.json) · [부호 있는 비교 결과](../output/experiments/e0-e3-validation-signed-20261130/comparison.json) · [11/22 판독](../output/experiments/e0-e3-validation-signed-20261130/20261122_031052/reviewer/REVIEW.md) · [11/19 판독](../output/experiments/e0-e3-validation-signed-20261130/20261119_001259/reviewer/REVIEW.md)
+
 ## 재현 명령
+
+11월 26일 사전 기준에 따라 기존 차이 후보 108건에 공통 후보 52건(13파일에서 각 4건)을 더했다. 공통·차이 후보는 같은 판독 목록에 섞었다. 파일별 추출 가중과 파일 부트스트랩 90% 구간, 물체 묶음 처리 및 최종 판정 기준은 [사전 판정 기준](../output/experiments/selection-decision-20261125/internal/PROTOCOL.md)에 고정했다. 과거 노면 13건과 예비 12건은 본 판정의 분모에서 제외한다.
+
+11월 25일에 [25·50·100건 검토 예산 비교](../output/experiments/review-budget-20261125/REPORT.md)를 추가했다. 최종 조합 판독은 E0+E3와 E1+E3에서 양방향 겹침 연결이 없는 차이 후보 108건을 사용한다. 13파일 중 12파일에서 같은 수를 양쪽에서 추출했고, 8월 18일 003507 파일은 차이 후보가 없어 제외했다. 기존 12건은 별도 참고 항목으로 재사용하며, 과거 노면 13건 재판독을 같은 자료 후반에 두었다. [사전 판정 기준](../output/experiments/selection-decision-20261125/internal/PROTOCOL.md)과 [판독 안내](../output/experiments/selection-decision-20261125/reviewer/REVIEW.md)를 참고한다.
 
 ```powershell
 $py = '..\heat\Scripts\python.exe'
 $out = 'output/experiments/e3-development-20261117'
 $review = 'output/experiments/e3-human-review-20261117'
+$signed = 'output/experiments/e0-e3-validation-signed-20261130'
+& $py experiments/validate_e0_e3_prefix.py data/experiments/validation-input $signed --decode-signed
+& $py experiments/e7_benchmark.py data/experiments/raw/20260813/20260813_132634.att "$signed/august-equivalence" --variant percentile --decode-signed --against output/experiments/e7-e0-cpu/full-percentile
+# 추가 회차를 복사한 뒤
+& $py experiments/validate_e0_e3_prefix.py data/experiments/validation-input/additional "$signed/additional" --audit-only
 & $py experiments/compare_e0_e3.py "$out/selection-stationary-development.json" "$out/e0-e1-e3-human-audit.json" --human-review $review
 & $py experiments/compare_e0_e3.py "$out/selection-stationary-development.json" "$out/e0-e1-e3-factorial.json" --human-review $review --factorial
 & $py experiments/quality_review.py prepare "$out/quality-pilot" "$out/e0-e1-e3-human-audit.json"
 & $py experiments/quality_review.py score "$out/quality-pilot"  # 사람 판독 완료 후
+& $py experiments/decision_review.py budget output/experiments/review-budget-20261125
+& $py experiments/decision_review.py prepare output/experiments/selection-decision-20261125
+& $py experiments/decision_review.py add-common output/experiments/selection-decision-20261125
+& $py experiments/decision_review.py resume output/experiments/selection-decision-20261125  # 원본 복구 후 누락 이미지만 생성
+& $py experiments/decision_review.py score output/experiments/selection-decision-20261125  # 사람 판독 완료 후
 ```
