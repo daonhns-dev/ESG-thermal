@@ -167,8 +167,8 @@ def components(score: np.ndarray, thr: float) -> tuple[np.ndarray, int]:
     return lab, int(keep.sum())
 
 
-def frame_metrics(score_roi: np.ndarray, mask_roi: np.ndarray) -> dict:
-    lab, n_comp = components(score_roi, Z_THR)
+def frame_metrics(score_roi: np.ndarray, mask_roi: np.ndarray, thr: float = Z_THR) -> dict:
+    lab, n_comp = components(score_roi, thr)
     overlap_ids = set(np.unique(lab[mask_roi & (lab > 0)]).tolist())
     am = np.unravel_index(int(np.argmax(score_roi)), score_roi.shape)
     return dict(

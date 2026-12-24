@@ -64,3 +64,6 @@ hp-prototype/
 
 # claude
 .claude/
+
+# codex review scratch
+.codex_tmp/
