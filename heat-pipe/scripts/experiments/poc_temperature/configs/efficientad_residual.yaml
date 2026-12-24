@@ -1,0 +1,84 @@
+# PoC 실험 A-M: EfficientAD-M, 입력 'residual' (2026-12-23)
+# configs/config_efficientad.yaml을 복사해 경로만 바꿈. 학습 하이퍼파라미터는 논문 스펙 그대로.
+# 실행: python scripts/train_efficientad.py --config scripts/experiments/poc_temperature/configs/efficientad_residual.yaml
+model:
+  variant: M
+  input_size: 256
+  in_channels: 3
+  teacher_out_channels: 384
+  student_out_channels: 768
+  with_bn: false
+  channel_mode: gray2rgb
+distillation:
+  backbone: wide_resnet101_2
+  iterations: 60000
+  batch_size: 16
+  learning_rate: 0.0001
+  weight_decay: 1.0e-05
+  gray_prob: 0.5
+  save_path: results/checkpoints/efficientad/teacher_distilled_thermal.pth
+training:
+  iterations: 70000
+  batch_size: 1
+  p_hard: 0.999
+  lr: 0.0001
+  lr_decay_after: 66500
+  lr_decay_value: 1.0e-05
+  weight_decay: 1.0e-05
+  num_workers: 4
+  save_dir: results/poc_A_M_20261223_efficientad_residual/checkpoints
+  tensorboard_dir: results/poc_A_M_20261223_efficientad_residual/tensorboard
+  viz_dir: results/poc_A_M_20261223_efficientad_residual/viz
+  teacher_checkpoint: results/poc_A_M_assets/teacher/teacher_distilled_M.pth
+  teacher_norm_cache: results/poc_A_M_20261223_efficientad_residual/teacher_feat_norm_residual.pt
+  teacher_stats_batch_size: 8
+  augmentation:
+    brightness_range:
+    - 0.8
+    - 1.2
+    contrast_range:
+    - 0.8
+    - 1.2
+    saturation_range:
+    - 0.8
+    - 1.2
+normalization:
+  q_a: 0.95
+  q_b: 0.99
+  val_ratio: 0.1
+  quantile_split_seed: 42
+data:
+  train_dir: data/poc_am_20261223_v2/residual/train
+  test_dir: ''
+  imagenet_path: C:/Users/USER/PycharmProjects/PythonProject/ncc/thermal/image/data/Tiny-imagenet-200
+  imagenet_gray_prob: 0.3
+  image_size: 256
+  train_fraction: 1.0
+  test_fraction: 1.0
+evaluation:
+  threshold: auto
+  metrics:
+  - AUC
+  - F1
+  - Precision
+  - Recall
+  - Accuracy
+  visualize:
+    num_samples: 20
+    save_dir: results/poc_A_M_20261223_efficientad_residual/viz
+inference:
+  checkpoint: results/poc_A_M_20261223_efficientad_residual/checkpoints/efficientad.pth
+  output_dir: results/poc_A_M_20261223_efficientad_residual/predictions
+  save_heatmap: true
+  heatmap_dir: results/poc_A_M_20261223_efficientad_residual/heatmaps
+  use_fp16: false
+  score_alpha: 0.3
+  score_agg: topk_mean
+  score_topk_ratio: 0.15
+  score_threshold: -0.001159
+device: cuda
+seed: 42
+logging:
+  use_tensorboard: true
+  tensorboard_dir: results/poc_A_M_20261223_efficientad_residual/tensorboard
+  log_interval: 500
