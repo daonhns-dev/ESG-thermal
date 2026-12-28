@@ -6,7 +6,7 @@
 **학습은 아직 실행하지 않았다.** 준비 작업(입력 렌더링·config·평가 스크립트)은 끝났고 CPU 구동 확인까지 마쳤다(§7). 다른 학습 작업이 끝나면 §7 명령으로 바로 착수한다.
 
 ### 결정 사항 (2026-12-23, 변도일)
-- 학습 프레임: 낮+밤 1초 간격 (선택지 A)
+- 학습 프레임: 낮+밤 1초 간격 (선택지 A). 2026-12-24 정정: 실제 구현은 30프레임 간격이다. 실측 fps가 5~15라서 시간으로는 약 2~6초 간격이다.
 - teacher: NCC ImageNet 증류본을 ESG로 복사해 사용 (`results/poc_A_M_assets/teacher/teacher_distilled_M.pth`, sha256 2dcbeec4…, NCC 납품본 TC1과 동일)
 - pretraining penalty: 켬. ImageNet 서브셋은 NCC `thermal/image/data/Tiny-imagenet-200`(12만 장)을 읽기 전용으로 참조
 

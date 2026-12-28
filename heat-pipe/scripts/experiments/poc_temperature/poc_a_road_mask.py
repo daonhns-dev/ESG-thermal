@@ -36,6 +36,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True, help="실험 A 결과 폴더")
     ap.add_argument("--out-name", default="road_mask_20261223")
+    ap.add_argument("--labels", default=str(LABELS), help="노면 판정표 (v2: site_surface_labels_20261224.csv, Codex 검수 4곳 수정)")
     args = ap.parse_args()
 
     run = Path(args.run)
@@ -43,7 +44,7 @@ def main() -> None:
     out.mkdir(exist_ok=False)
     res = pd.read_csv(run / "per_injection_metrics.csv")
     inj = pd.read_csv(run / "injections.csv")
-    lab = pd.read_csv(LABELS)[["inj_id", "surface"]]
+    lab = pd.read_csv(args.labels)[["inj_id", "surface"]]
     inj = inj.merge(lab, on="inj_id")
     inj["tod"] = np.where(inj.group == "random_night", "night", "day")  # 라벨 프레임은 전부 낮 세션
     inj["subset"] = inj.tod + "_" + inj.surface
