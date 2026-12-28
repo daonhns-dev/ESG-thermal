@@ -24,6 +24,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from multiprocessing import Pool
@@ -46,7 +47,7 @@ SEED = 20261228
 SIGMA = 45
 F_PX = (W / 2) / math.tan(math.radians(HFOV_DEG / 2))
 ROI_FIXED_TOP = 158  # default_analysis_roi(top_frac=0.55)
-D_CUTS = (10.0, 15.0, 20.0)
+D_CUTS = tuple(float(v) for v in os.environ.get("POC_D_CUTS", "10,15,20").split(","))  # HFOV를 바꾸면 거리도 바꾼다
 D_MIN = min(D_CUTS)
 DELTAS = (2.0, 5.0)
 WIDTHS = (0.5, 1.0)

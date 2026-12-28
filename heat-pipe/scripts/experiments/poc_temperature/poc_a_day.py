@@ -22,6 +22,7 @@
 """
 import argparse
 import json
+import os
 import sys
 import time
 from multiprocessing import Pool
@@ -35,14 +36,14 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from re_testbed.algorithms import score_map  # noqa: E402
 import scripts.experiments.poc_temperature.poc_c_extract as X  # noqa: E402
 from scripts.experiments.poc_temperature.poc_a_heldout_night import pick_frames, read_frame  # noqa: E402
-from scripts.experiments.poc_temperature.poc_a_horizon_roi import F_PX, QC_MAX_IQR, QC_MIN_WINDOWS, roi_tops, row_at, shapes  # noqa: E402
+from scripts.experiments.poc_temperature.poc_a_horizon_roi import D_MIN, F_PX, QC_MAX_IQR, QC_MIN_WINDOWS, roi_tops, row_at, shapes  # noqa: E402
 from scripts.experiments.poc_temperature.poc_a_paint import box_field, features  # noqa: E402
 from scripts.experiments.poc_temperature.poc_a_synthetic import CAM_HEIGHT_M, H, W, gaussian_field  # noqa: E402
 from scripts.experiments.poc_temperature.poc_a_topk import peaks  # noqa: E402
 
 SEED = 20261228
 SIGMA = 45
-ROI = "cut10"
+ROI = os.environ.get("POC_ROI", "cut10")  # HFOV 25.3°에서는 cut20(≈ 기존 cut10 행)
 DELTAS = (2.0, 5.0, 10.0)
 WIDTHS = (0.5, 1.0)
 SHAPES = ("gauss", "box")
@@ -163,7 +164,7 @@ def main() -> None:
         yh = use.set_index("session").y_h.to_dict()
         inj, iid = [], 0
         for f in frames.itertuples():
-            y_lo = max(158, row_at(yh[f.session], 10.0)) + 8
+            y_lo = max(158, row_at(yh[f.session], D_MIN)) + 8
             for _ in range(N_SLOTS):
                 xc, yc = float(rng.uniform(16, W - 16)), float(rng.uniform(y_lo, H - 9))
                 ppm_x = max(yc - yh[f.session], 1.0) / CAM_HEIGHT_M
@@ -180,7 +181,7 @@ def main() -> None:
             res = pool.map(_work, frames.frame_id.tolist(), chunksize=2)
         R = pd.DataFrame([r for a in res for r in a])
         R.to_csv(out / "peaks.csv.gz", index=False)
-        cfg = dict(created="2026-12-28", seed=SEED, roi=ROI, sigma=SIGMA, deltas=DELTAS, widths_m=WIDTHS,
+        cfg = dict(created="2026-12-28", seed=SEED, roi=ROI, f_px=F_PX, d_min=D_MIN, sigma=SIGMA, deltas=DELTAS, widths_m=WIDTHS,
                    shapes=SHAPES, n_slots=N_SLOTS, e_thr=E_THR, lam=LAM, s_thr=S_THR, lam_s=LAM_S, budget=BUDGET,
                    pens=PENS, ref=REF, select_on="day_sel", confirm_on=["day_conf", "ref_A_day"],
                    sharp_params_from="night (poc_a_paint, not re-tuned on day)", runtime_s=round(time.time() - t0))

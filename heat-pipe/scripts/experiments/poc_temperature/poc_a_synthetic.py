@@ -60,7 +60,7 @@ MIN_GAP_FRAMES = 150  # 무작위 프레임 간·라벨 프레임과의 최소 �
 EDGE_SKIP_FRAMES = 300
 
 CAM_HEIGHT_M = 1.8
-HFOV_DEG = 50.0
+HFOV_DEG = float(os.environ.get("POC_HFOV_DEG", "50.0"))  # 12/28 영상 이동량·GPS 추정 ≈ 25.3° (poc_f_scale). 기본값은 기존 실행 재현용
 HORIZON_ROW = {"20260813_140209": 110, "20260814_131222": 110, "20260814_235836": 40}
 
 # 점수 방식: (이름, score_map kwargs). robust_zscore는 배경 σ 3종(설계안 "배경 스케일 2~3종 비교")
