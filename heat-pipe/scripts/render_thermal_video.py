@@ -5,7 +5,7 @@
 샘플링한 일부)를 먼저 훑어 percentile 기반 전역 온도 범위를 구한 뒤 그 범위로 고정 정규화한다.
 
 주의: 여기서 만들어지는 mp4는 AI 학습용 원본이 아니라 육안 확인용 시각화다.
-원본은 build_rgb_thermal_dataset.py로 뽑는 thermal/*.npy(raw uint16, 섭씨 = 값/100)를 써야 한다.
+원본은 build_rgb_thermal_dataset.py로 뽑는 thermal/*.npy(raw int16, 섭씨 = 값/100. 2026-12-30 전 생성분은 uint16)를 써야 한다.
 
 녹화가 중간에 끊긴 세션은 .att 파일 크기(=선언된 프레임 수)만 멀쩡하고 뒷부분이 전부 0으로
 패딩되어 있는 경우가 있다 (scripts/experiments/analyze_session.py에서 실측으로 확인). 이런 빈 프레임은

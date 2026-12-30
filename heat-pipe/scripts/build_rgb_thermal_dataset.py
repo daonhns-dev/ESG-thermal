@@ -9,7 +9,7 @@ RGB-Thermal paired 데이터셋을 만든다.
 출력 구조:
     <output>/<session_name>/
         rgb/000000.jpg, 000001.jpg, ...          (--thermal-only면 생략)
-        thermal/000000.npy, 000001.npy, ...      (uint16 raw, 섭씨 = 값 / 100)
+        thermal/000000.npy, 000001.npy, ...      (int16 raw, 섭씨 = 값 / 100. 2026-12-30 전 생성분은 uint16)
         visualization/000000.png, ...            (--viz-stride > 0 인 프레임만)
         metadata.json
 
@@ -126,6 +126,10 @@ def process_session(
     if cap is not None:
         rgb_dir.mkdir(parents=True, exist_ok=True)
     thermal_dir.mkdir(parents=True, exist_ok=True)
+    old = [p for p in thermal_dir.glob("*.npy") if np.load(p, mmap_mode="r").dtype != np.int16]
+    if old:
+        # 12/30 전 uint16 출력과 섞이면 영하 픽셀이 650℃대로 남는다
+        raise SystemExit(f"{thermal_dir}에 이전 uint16 프레임이 있다. 새 출력 경로를 쓴다.")
     if viz_stride > 0:
         viz_dir.mkdir(parents=True, exist_ok=True)
 
@@ -173,7 +177,7 @@ def process_session(
         "height": header.height,
         "att_header_version": header.version,
         "temp_scale": TEMP_SCALE,
-        "temp_unit": "celsius = raw_uint16 / temp_scale",
+        "temp_unit": "celsius = raw_int16 / temp_scale",
         "fps": fps,
         "n_att_frames": n_att,
         "n_avi_frames": n_avi,

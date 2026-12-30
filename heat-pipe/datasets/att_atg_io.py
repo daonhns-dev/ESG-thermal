@@ -7,8 +7,10 @@
 
 .att 구조
     [8바이트 헤더: uint16 x4 = (version, reserved, width, height)]
-    + [프레임 0: height*width uint16 LE] + [프레임 1] + ... (프레임간 여백 없음)
-    온도(°C) = raw uint16 값 / 100  (실측 30~49°C 범위로 확인, 클리핑 없음)
+    + [프레임 0: height*width int16 LE] + [프레임 1] + ... (프레임간 여백 없음)
+    온도(°C) = raw int16 값 / 100  (8월 실측 30~49°C 범위로 확인, 클리핑 없음)
+    2026-12-30: 10/29 이후 데이터에 영하 픽셀이 있어 signed int16으로 읽는다.
+    uint16으로 읽으면 영하가 65,000대(약 654°C)로 나온다. 영상(0°C 이상)은 결과가 같다.
 
 .atg 구조 (프레임당 고정 39바이트 레코드, .att/.avi와 프레임 인덱스 1:1 대응)
     [19바이트 ASCII "YYYY-MM-DD HH:MM:SS"]
@@ -80,7 +82,7 @@ def att_frame_count(path: Path, header: Optional[AttHeader] = None) -> int:
 
 
 def read_att_frame_raw(path: Path, index: int, header: Optional[AttHeader] = None) -> np.ndarray:
-    """지정한 인덱스의 열화상 프레임을 (H, W) uint16 raw 값으로 반환 (°C = 반환값 / 100)"""
+    """지정한 인덱스의 열화상 프레임을 (H, W) int16 raw 값으로 반환 (°C = 반환값 / 100)"""
     header = header or read_att_header(path)
     offset = ATT_HEADER_SIZE + index * header.frame_bytes
     with open(path, "rb") as f:
@@ -88,7 +90,7 @@ def read_att_frame_raw(path: Path, index: int, header: Optional[AttHeader] = Non
         raw = f.read(header.frame_bytes)
     if len(raw) != header.frame_bytes:
         raise IndexError(f"{path}: 프레임 {index} 읽기 실패 (범위 초과)")
-    return np.frombuffer(raw, dtype="<u2").reshape(header.height, header.width).copy()
+    return np.frombuffer(raw, dtype="<i2").reshape(header.height, header.width).copy()
 
 
 def read_att_frame_celsius(path: Path, index: int, header: Optional[AttHeader] = None) -> np.ndarray:
@@ -97,7 +99,7 @@ def read_att_frame_celsius(path: Path, index: int, header: Optional[AttHeader] =
 
 
 def iter_att_frames_raw(path: Path, header: Optional[AttHeader] = None) -> Iterator[np.ndarray]:
-    """열화상 프레임을 순서대로 스트리밍 (uint16 raw, 전체를 메모리에 올리지 않음)"""
+    """열화상 프레임을 순서대로 스트리밍 (int16 raw, 전체를 메모리에 올리지 않음)"""
     header = header or read_att_header(path)
     n = att_frame_count(path, header)
     with open(path, "rb") as f:
@@ -106,7 +108,7 @@ def iter_att_frames_raw(path: Path, header: Optional[AttHeader] = None) -> Itera
             raw = f.read(header.frame_bytes)
             if len(raw) != header.frame_bytes:
                 break
-            yield np.frombuffer(raw, dtype="<u2").reshape(header.height, header.width).copy()
+            yield np.frombuffer(raw, dtype="<i2").reshape(header.height, header.width).copy()
 
 
 def read_atg(path: Path) -> List[AtgRecord]:
