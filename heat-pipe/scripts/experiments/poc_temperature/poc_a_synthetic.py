@@ -59,7 +59,7 @@ N_SLOTS = 2
 MIN_GAP_FRAMES = 150  # 무작위 프레임 간·라벨 프레임과의 최소 간격(30fps 기준 5초)
 EDGE_SKIP_FRAMES = 300
 
-CAM_HEIGHT_M = 1.8
+CAM_HEIGHT_M = float(os.environ.get("POC_CAM_HEIGHT_M", "1.8"))  # 민감도 시험용. H·f = 1,540을 지키려면 HFOV도 같이 바꾼다
 HFOV_DEG = float(os.environ.get("POC_HFOV_DEG", "50.0"))  # 12/28 영상 이동량·GPS 추정 ≈ 25.3° (poc_f_scale). 기본값은 기존 실행 재현용
 HORIZON_ROW = {"20260813_140209": 110, "20260814_131222": 110, "20260814_235836": 40}
 
@@ -299,6 +299,11 @@ def main() -> None:
         if (out / "frames_clean_raw.npy").exists():
             raise SystemExit(f"{out} already has frame files; use a new folder or --skip-build")
         frames = select_frames(root, eval_sessions, rng)
+        for fr in frames.itertuples():  # 출력 파일을 만들기 전에 검사한다
+            a = np.load(root / fr.session / "thermal" / f"{fr.frame_idx:06d}.npy", mmap_mode="r")
+            if a.min() < 0 or (a.dtype == np.uint16 and a.max() >= 32768):
+                # uint16 저장·주입 경로라 영하 픽셀(10/29 이후 데이터)을 보존하지 못한다
+                raise SystemExit(f"{fr.session}/{fr.frame_idx}: 영하 픽셀 있음. 이 스크립트는 8월(영상) 데이터 전용")
         frames.to_csv(out / "frames.csv", index=False, encoding="utf-8-sig")
         inj = build_injections(frames, rng)
         inj.to_csv(out / "injections.csv", index=False, encoding="utf-8-sig")

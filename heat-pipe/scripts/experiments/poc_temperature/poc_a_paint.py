@@ -23,6 +23,7 @@
 """
 import argparse
 import json
+import os
 import sys
 import time
 from multiprocessing import Pool
@@ -43,7 +44,9 @@ from scripts.experiments.poc_temperature.poc_a_thin_penalty import FLOOR, HALF  
 from scripts.experiments.poc_temperature.poc_a_topk import peaks  # noqa: E402
 
 SIGMA = 45
-ROI = "cut10"
+ROI = os.environ.get("POC_ROI", "cut10")  # 보정 기하(POC_HFOV_DEG=25.3) 재확인은 cut15
+THIN = os.environ.get("POC_THIN", "raw")  # raw | pc (원근 보정 가는 구조 감점)
+EL = "el_raw" if THIN == "raw" else "el_pc"
 DELTAS = (2.0, 5.0)
 SHAPES = ("gauss", "box")
 E_THR, LAM = 4.0, 0.5
@@ -95,28 +98,29 @@ def _init(src: str):
     _G["yh"] = pd.read_csv(s / "horizon_used.csv").set_index("session").y_h.to_dict()
 
 
-def _rows(c, mask, tag):
+def _rows(c, mask, tag, y0=0, yh=0.0):
     z = score_map(c, algorithm="robust_zscore", bg_method="gaussian", bg_param=SIGMA)
     ys, xs, v = peaks(z)
-    el = shapes(z, ys, xs, v, 0, 0.0)[:, 0]
+    el2 = shapes(z, ys, xs, v, y0, yh)
     ft = features(c, z, ys, xs, v)
     inside = mask[ys, xs] if (mask is not None and len(ys)) else np.zeros(len(ys), bool)
-    rows = [dict(tag, rank0=i, y=int(yy), x=int(xx), score=round(float(s), 3), inside=bool(n), el_raw=round(float(e), 2),
+    rows = [dict(tag, rank0=i, y=int(yy), x=int(xx), score=round(float(s), 3), inside=bool(n), el_raw=round(float(e[0]), 2), el_pc=round(float(e[1]), 2),
                  amp=round(float(f[0]), 3), sharp=round(float(f[1]), 4), plateau=round(float(f[2]), 3), area=f[3])
-            for i, (yy, xx, s, n, e, f) in enumerate(zip(ys, xs, v, inside, el, ft))]
+            for i, (yy, xx, s, n, e, f) in enumerate(zip(ys, xs, v, inside, el2, ft))]
     return rows
 
 
 def _work(frame_id: int):
     fr = _G["fr"].loc[frame_id]
-    y0 = roi_tops(float(_G["yh"][fr.session]))[ROI]
+    yh = float(_G["yh"][fr.session])
+    y0 = roi_tops(yh)[ROI]
     full = X.to_celsius(read_frame(X.raw_path(fr.session, ".att"), int(fr.frame_idx)).copy())
     base = dict(frame_id=frame_id, y0=y0)
-    rows = _rows(full[y0:], None, dict(base, shape="none", inj_id=-1, width_m=0.0, delta=0.0))
+    rows = _rows(full[y0:], None, dict(base, shape="none", inj_id=-1, width_m=0.0, delta=0.0), y0, yh)
     # 육안 확인용: thin 감점 후 1위 비주입 봉우리 조각
     crop, top = np.zeros((2 * CROP, 2 * CROP), np.float32), None
     if rows:
-        s = [r["score"] * (LAM if r["el_raw"] >= E_THR else 1.0) for r in rows]
+        s = [r["score"] * (LAM if r[EL] >= E_THR else 1.0) for r in rows]
         top = rows[int(np.argmax(s))]
         pad = np.pad(full, CROP, mode="edge")
         yy, xx = top["y"] + y0 + CROP, top["x"] + CROP
@@ -127,13 +131,13 @@ def _work(frame_id: int):
             mask = (fld >= 0.5)[y0:]
             for d in DELTAS:
                 img = (full + np.round(d * fld * 100.0) / 100.0).astype(np.float32)[y0:]
-                rows += _rows(img, mask, dict(base, shape=shp, inj_id=r.inj_id, width_m=r.width_m, delta=d))
+                rows += _rows(img, mask, dict(base, shape=shp, inj_id=r.inj_id, width_m=r.width_m, delta=d), y0, yh)
     return rows, crop, (None if top is None else dict(frame_id=frame_id, **{k: top[k] for k in
-                                                                         ("y", "x", "score", "el_raw", "sharp", "amp", "plateau")}))
+                                                                         ("y", "x", "score", "el_raw", "el_pc", "sharp", "amp", "plateau")}))
 
 
 def penalize(R: pd.DataFrame, s_thr: float | None, lam2: float = LAM) -> pd.Series:
-    s = R.score.where(R.el_raw < E_THR, R.score * LAM)
+    s = R.score.where(R[EL] < E_THR, R.score * LAM)
     if s_thr is not None:
         s = s.where(~(R.sharp >= s_thr), s * lam2)
     return s
@@ -171,7 +175,14 @@ def main() -> None:
     out, src = Path(args.out), Path(args.src)
     frames = pd.read_csv(src / "frames.csv")
     if args.summary_only:
+        cfg0 = json.loads((out / "config.json").read_text(encoding="utf-8"))
+        if cfg0.get("thin", "raw") != THIN or cfg0.get("roi") != ROI:
+            sys.exit(f"설정 불일치: 저장 thin={cfg0.get('thin', 'raw')} roi={cfg0.get('roi')}, 현재 thin={THIN} roi={ROI}")
+        if Path(cfg0.get("src", "")).resolve() != src.resolve():
+            sys.exit(f"--src 불일치: 저장 src={cfg0.get('src')}, 현재 {src}")
         R = pd.read_csv(out / "peaks.csv.gz")
+        if EL not in R.columns:
+            sys.exit(f"{EL} 컬럼 없음: 이 결과는 {EL} 이전 실행이다")
     else:
         out.mkdir(parents=True, exist_ok=False)
         with Pool(args.workers, initializer=_init, initargs=(str(src),)) as pool:
@@ -197,7 +208,7 @@ def main() -> None:
     S[S.level == "group"].drop(columns=["level", "session"]).to_csv(out / "summary.csv", index=False)
     S[S.level == "session"].drop(columns="level").to_csv(out / "summary_session.csv", index=False)
     if not args.summary_only:
-        cfg = dict(created="2026-12-28", src=str(src), roi=ROI, sigma=SIGMA, deltas=DELTAS, shapes=SHAPES,
+        cfg = dict(created=time.strftime("%Y-%m-%d"), src=str(src), roi=ROI, thin=THIN, hfov_deg=os.environ.get("POC_HFOV_DEG", "50.0"), sigma=SIGMA, deltas=DELTAS, shapes=SHAPES,
                    e_thr=E_THR, lam=LAM, budget=BUDGET, s_grid=S_GRID, sharp_lams=SHARP_LAMS, seed="targets from src (seed 20261228)",
                    select_on="aug_night gauss", confirm_on=["tb_night", "ref_A", "box"],
                    runtime_s=round(time.time() - t0))

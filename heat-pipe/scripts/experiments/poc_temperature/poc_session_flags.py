@@ -4,9 +4,9 @@
 - quality_bad : noisy·blur·few 중 하나 (POC_QUALITY_FILTER_20261228.md)
 - horizon_low_conf : 수평선 창 < 10 또는 IQR > 45 → 고정 ROI 사용
 - camera_up   : 수평선 행 > 84 (카메라 상향, 탐지 신뢰도 낮음. 밤 2℃ 탐지 0.81 vs 0.88, 낮 5℃ 0.49 vs 0.98)
-- roi_top     : 운영 ROI 위쪽 행 = max(158, y_h + 103) (15 m, H·f = 1,540). 수평선 신뢰도 낮으면 158
+- roi_top     : 운영 ROI 위쪽 행 = max(158, y_h + 96) (15 m, H·f = 1,430 → +96행). 수평선 신뢰도 낮으면 158
 - hf_est      : 세션 축척 추정값(참고, 신뢰 범위 밖이면 빈칸)
-실행 (heat-pipe/ 에서): ../heat/Scripts/python.exe scripts/experiments/poc_temperature/poc_session_flags.py --out results/poc_session_flags_20261228
+실행 (heat-pipe/ 에서): ../heat/Scripts/python.exe scripts/experiments/poc_temperature/poc_session_flags.py --out results/poc_session_flags_20261230
 """
 import argparse
 import math
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-HF = 1540.0
+HF = 1430.0  # 12/30 재추정(정지점 제외, poc_f_scale POC_MIN_DY 0.25~0.5 → 1,429~1,420). 12/28 값 1,540
 ROI_FIXED_TOP, H = 158, 288
 D_ROI = 15.0
 CAM_UP_ROW = 84
@@ -25,7 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--horizon", default="results/poc_H_horizon_20261228_v2/horizon_sessions.csv")
     ap.add_argument("--quality", default="results/poc_Q_quality_20261228/quality_flags.csv")
-    ap.add_argument("--scale", default="results/poc_F_scale_20261228/scale_sessions.csv")
+    ap.add_argument("--scale", default="results/poc_F_scale_20261230_all_mindy05/scale_sessions.csv")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = Path(a.out)

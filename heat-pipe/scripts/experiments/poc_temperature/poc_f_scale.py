@@ -24,6 +24,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from multiprocessing import Pool
@@ -48,6 +49,9 @@ V_MIN, V_MAX = 3.0, 20.0
 STRAIGHT_MIN = 0.98
 MIN_PTS = 15
 EDGE_SKIP = 150
+FPN = os.environ.get("POC_FPN", "0") == "1"  # 12/30: 고정 패턴(센서 무늬) 빼기. 저대비 세션에서 안 움직이는 무늬를 추적하는 문제 대응
+FPN_N, FPN_SIG = 60, 15.0  # 12/30 시험 결과 대조 세션까지 나빠져 쓰지 않음
+MIN_DY = float(os.environ.get("POC_MIN_DY", "0"))  # 12/30: 거의 안 움직인 점(저대비 노면에서 LK 실패) 제외, px. 0이면 기존과 같음
 LK = dict(winSize=(21, 21), maxLevel=4, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
 
 
@@ -87,6 +91,8 @@ def pair_dz(a, b, yh: float):
     good = (st.ravel() == 1) & (st2.ravel() == 1) & (np.linalg.norm((pb - p0).reshape(-1, 2), axis=1) < 1.0)
     y0, y1 = p0.reshape(-1, 2)[good, 1], p1.reshape(-1, 2)[good, 1]
     keep = (y1 > yh + 20) & (y1 < H)
+    if MIN_DY > 0:  # 0이면 기존 동작 그대로(음의 dy도 유지)
+        keep &= (y1 - y0) >= MIN_DY
     if keep.sum() < MIN_PTS:
         return np.nan, int(keep.sum()), np.nan
     dz = HF0 * (1.0 / (y0[keep] - yh) - 1.0 / (y1[keep] - yh))
@@ -116,12 +122,17 @@ def run_session(args):
     if not cand:
         return []
     pick = [cand[i] for i in np.unique(np.linspace(0, len(cand) - 1, N_WIN).astype(int))]
+    fpn = 0.0
+    if FPN:
+        st = [read_frame(p, int(i)).copy() for i in np.unique(np.linspace(EDGE_SKIP, n - EDGE_SKIP, FPN_N).astype(int))]
+        med = np.median(np.stack([X.to_celsius(r) for r in st if not X.is_blank(r)]), axis=0).astype(np.float32)
+        fpn = med - cv2.GaussianBlur(med, (0, 0), FPN_SIG)  # 고주파 고정 무늬만
     rows = []
     for a, b, d_gps, v in pick:
         raws = [read_frame(p, i).copy() for i in range(a, b + 1)]
         if any(X.is_blank(r) for r in raws):
             continue
-        frames = [X.to_celsius(r) for r in raws]
+        frames = [X.to_celsius(r) - fpn for r in raws]
         dzs, npts, rr = [], [], []
         for f0, f1 in zip(frames[:-1], frames[1:]):
             dz, m, r = pair_dz(f0, f1, yh)
@@ -170,7 +181,7 @@ def main():
     S["hf_iqr"] = S.hf_p75 - S.hf_p25
     S["hfov_deg_if_h1.8"] = (2 * np.degrees(np.arctan((W / 2) / (S.hf / 1.8)))).round(1)
     S.round(2).to_csv(out / "scale_sessions.csv", index=False)
-    cfg = dict(created="2026-12-28", hf0=HF0, m_upd=M_UPD, n_win=N_WIN, v_range=(V_MIN, V_MAX), straight_min=STRAIGHT_MIN,
+    cfg = dict(created=time.strftime("%Y-%m-%d"), fpn=FPN, min_dy=MIN_DY, hf0=HF0, m_upd=M_UPD, n_win=N_WIN, v_range=(V_MIN, V_MAX), straight_min=STRAIGHT_MIN,
                min_pts=MIN_PTS, lk=dict(win=21, levels=4, fb_px=1.0), deterministic="linspace windows, no RNG",
                n_sessions=len(S), runtime_s=round(time.time() - t0, 1), opencv=cv2.__version__)
     (out / "config.json").write_text(json.dumps(cfg, indent=1), encoding="utf-8")
