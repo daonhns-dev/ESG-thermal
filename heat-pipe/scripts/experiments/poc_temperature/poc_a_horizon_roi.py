@@ -212,17 +212,17 @@ def main() -> None:
             res = pool.map(_work, frames.frame_id.tolist(), chunksize=2)
         R = pd.DataFrame([r for a in res for r in a])
         R.to_csv(out / "peaks_raw.csv.gz", index=False)
-        cfg = dict(created="2026-12-28", seed=SEED, src=args.src, horizon=args.horizon, sigma=SIGMA, f_px=F_PX,
+        cfg = dict(created=time.strftime("%Y-%m-%d"), seed=SEED, src=args.src, horizon=args.horizon, sigma=SIGMA, f_px=F_PX,
                    cam_height_m=CAM_HEIGHT_M, roi_fixed_top=ROI_FIXED_TOP, d_cuts=D_CUTS, deltas=DELTAS,
                    widths_m=WIDTHS, n_slots=N_SLOTS, e_thr=E_THR, lam=LAM, budget=BUDGET,
                    qc=dict(min_windows=QC_MIN_WINDOWS, max_iqr=QC_MAX_IQR), dropped_sessions=dropped,
-                   select_on="aug_night", confirm_on=["tb_night", "ref_A"], runtime_s=round(time.time() - t0))
+                   groups=sorted(frames.group.unique().tolist()), select_on="aug_night", confirm_on=["tb_night", "ref_A"], runtime_s=round(time.time() - t0))
         (out / "config.json").write_text(json.dumps(cfg, indent=1), encoding="utf-8")
         print(f"scored ({time.time() - t0:.0f}s)", flush=True)
     S = summarize(R, frames, out)
     with pd.option_context("display.width", 250, "display.max_rows", 400):
         g = S[(S.level == "group")]
-        for grp in ["aug_night", "tb_night", "ref_A"]:
+        for grp in sorted(g.group.unique()):
             print(f"== {grp}")
             print(g[g.group == grp].pivot_table(index=["roi", "pen"], columns=["width_m", "delta"],
                                                 values=["top1", "top3", "det1"]).round(2).to_string())
